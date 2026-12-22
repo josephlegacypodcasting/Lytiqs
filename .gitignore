@@ -6,3 +6,6 @@ out
 *.tsbuildinfo
 next-env.d.ts
 .vercel
+
+# Source kit for the lead emails; the app uses the copy in src/lib/lead-email.ts
+/resender-system/

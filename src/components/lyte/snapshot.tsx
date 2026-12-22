@@ -9,7 +9,7 @@ import {
   ASSUMED_REPLACEMENT_PCT,
   count,
   money,
-  moneyShort,
+  snapshotFigures,
   type Area,
   type Inputs,
   type Level,
@@ -71,31 +71,7 @@ export function Snapshot({
   onEdit: () => void;
 }) {
   const { earlyTenure } = result;
-  const figures = [
-    {
-      label: "Estimated annual cost of voluntary turnover",
-      value: moneyShort(result.voluntaryTurnoverCost),
-      note: `${count(inputs.employees)} employees at ${inputs.voluntaryTurnoverPct}% voluntary turnover, each replacement estimated at ${result.replacementCostPct}% of ${money(inputs.avgSalary)}`,
-    },
-    {
-      label: "Estimated replacement cost associated with first-year turnover",
-      value: earlyTenure ? moneyShort(earlyTenure.replacementCost) : null,
-      note: earlyTenure
-        ? `${count(earlyTenure.departures)} of your ${count(inputs.annualHires)} hires left within their first year, at ${money(result.costPerDeparture)} each`
-        : "You told us you are not sure what share of new hires leave within their first year, so this was not calculated.",
-    },
-    {
-      label: "Recruiting investment associated with hires who left within one year",
-      value:
-        earlyTenure && earlyTenure.recruitingSpend !== null
-          ? moneyShort(earlyTenure.recruitingSpend)
-          : null,
-      note:
-        earlyTenure && earlyTenure.recruitingSpend !== null
-          ? `${count(earlyTenure.departures)} early-tenure departures at your average cost per hire of ${money(inputs.costPerHire ?? 0)}`
-          : "This needs both your first-year turnover rate and your average cost per hire. We have not applied a benchmark in place of either.",
-    },
-  ];
+  const figures = snapshotFigures(inputs, result);
   const missing = figures.filter((f) => f.value === null).length;
 
   return (

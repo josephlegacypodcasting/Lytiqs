@@ -12,6 +12,7 @@ import {
   SCREENS,
   calculate,
   leadAnswers,
+  leadReport,
   toInputs,
   toggleMulti,
   validateScreen,
@@ -34,7 +35,6 @@ export function LyteExperience({ isEmbedded }: { isEmbedded?: boolean }) {
   const [direction, setDirection] = useState(1);
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
   const [error, setError] = useState<FieldError | null>(null);
-  const [submitting, setSubmitting] = useState(false);
   const reduceMotion = useReducedMotion();
 
   useEffect(() => {
@@ -49,27 +49,31 @@ export function LyteExperience({ isEmbedded }: { isEmbedded?: boolean }) {
     setPhase(next);
   }
 
-  async function submitLead(lead: Lead) {
-    setSubmitting(true);
-    try {
-      await fetch("/api/lead", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          lead,
-          gateMode: "lyte-calculator",
-          utm: Object.fromEntries(
-            [...new URLSearchParams(window.location.search)].filter(([k]) =>
-              k.startsWith("utm_"),
-            ),
-          ),
-          answers: leadAnswers(inputs, draft),
-        }),
-      });
-    } catch {
-      // The snapshot is shown regardless of whether the lead was recorded.
-    }
-    setSubmitting(false);
+  function submitLead(lead: Lead, website: string) {
+    const params = new URLSearchParams(window.location.search);
+    // Not awaited: the snapshot never waits on, or fails because of, the lead.
+    void fetch("/api/lead", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      keepalive: true,
+      body: JSON.stringify({
+        lead,
+        website,
+        gateMode: "lyte-calculator",
+        utm: Object.fromEntries([...params].filter(([k]) => k.startsWith("utm_"))),
+        answers: leadAnswers(inputs, draft),
+        report: {
+          ...leadReport(inputs, draft),
+          source: {
+            Source: params.get("utm_source") ?? "",
+            Medium: params.get("utm_medium") ?? "",
+            Campaign: params.get("utm_campaign") ?? "",
+            "Came from": document.referrer,
+            Page: window.location.origin + window.location.pathname,
+          },
+        },
+      }),
+    }).catch(() => {});
     go("result", 1);
   }
 
@@ -183,7 +187,6 @@ export function LyteExperience({ isEmbedded }: { isEmbedded?: boolean }) {
                         <div className="mt-7">
                           <GateForm
                             framing="lyteCalculator"
-                            submitting={submitting}
                             onSubmit={submitLead}
                             showIntro={false}
                             bare

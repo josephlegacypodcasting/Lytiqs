@@ -21,15 +21,13 @@ export const GATE_COPY = {
 
 export function GateForm({
   framing,
-  submitting,
   onSubmit,
   onBack,
   showIntro = true,
   bare = false,
 }: {
   framing: keyof typeof GATE_COPY;
-  submitting: boolean;
-  onSubmit: (lead: Lead) => void;
+  onSubmit: (lead: Lead, website: string) => void;
   onBack?: () => void;
   showIntro?: boolean;
   bare?: boolean;
@@ -37,6 +35,7 @@ export function GateForm({
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
+  const [website, setWebsite] = useState("");
   const [error, setError] = useState<string | null>(null);
   const copy = GATE_COPY[framing];
 
@@ -61,7 +60,7 @@ export function GateForm({
           const parsed = LeadSchema.safeParse({ firstName, lastName, email });
           if (parsed.success) {
             setError(null);
-            onSubmit(parsed.data);
+            onSubmit(parsed.data, website);
           } else {
             setError(
               firstName.trim() && lastName.trim()
@@ -115,6 +114,17 @@ export function GateForm({
             aria-describedby={error ? "gate-error" : undefined}
           />
         </div>
+        {/* Honeypot: hidden from people, filled in by simple bots. */}
+        <input
+          type="text"
+          name="website"
+          tabIndex={-1}
+          autoComplete="off"
+          aria-hidden="true"
+          value={website}
+          onChange={(e) => setWebsite(e.target.value)}
+          className="absolute -left-[9999px] h-px w-px opacity-0"
+        />
         {error && (
           <p
             id="gate-error"
@@ -128,10 +138,9 @@ export function GateForm({
           type="submit"
           size="lg"
           className="mt-1 h-auto w-full py-3.5 whitespace-normal"
-          disabled={submitting}
         >
-          {submitting ? "One moment" : copy.action}
-          {!submitting && <ArrowRight className="h-5 w-5" aria-hidden />}
+          {copy.action}
+          <ArrowRight className="h-5 w-5" aria-hidden />
         </Button>
         <p className="flex items-start gap-2 text-[0.8125rem] leading-relaxed text-[var(--ink-faint)]">
           <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />

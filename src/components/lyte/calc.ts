@@ -466,3 +466,87 @@ export function leadAnswers(inputs: Inputs, draft: Draft) {
         : "not calculated",
   };
 }
+
+/** The three headline figures, shown on the snapshot and in the lead email. */
+export function snapshotFigures(
+  inputs: Inputs,
+  result: Result,
+): { label: string; value: string | null; note: string }[] {
+  const { earlyTenure } = result;
+  return [
+    {
+      label: "Estimated annual cost of voluntary turnover",
+      value: moneyShort(result.voluntaryTurnoverCost),
+      note: `${count(inputs.employees)} employees at ${inputs.voluntaryTurnoverPct}% voluntary turnover, each replacement estimated at ${result.replacementCostPct}% of ${money(inputs.avgSalary)}`,
+    },
+    {
+      label: "Estimated replacement cost associated with first-year turnover",
+      value: earlyTenure ? moneyShort(earlyTenure.replacementCost) : null,
+      note: earlyTenure
+        ? `${count(earlyTenure.departures)} of your ${count(inputs.annualHires)} hires left within their first year, at ${money(result.costPerDeparture)} each`
+        : "You told us you are not sure what share of new hires leave within their first year, so this was not calculated.",
+    },
+    {
+      label: "Recruiting investment associated with hires who left within one year",
+      value:
+        earlyTenure && earlyTenure.recruitingSpend !== null
+          ? moneyShort(earlyTenure.recruitingSpend)
+          : null,
+      note:
+        earlyTenure && earlyTenure.recruitingSpend !== null
+          ? `${count(earlyTenure.departures)} early-tenure departures at your average cost per hire of ${money(inputs.costPerHire ?? 0)}`
+          : "This needs both your first-year turnover rate and your average cost per hire. We have not applied a benchmark in place of either.",
+    },
+  ];
+}
+
+/** The visible text of an answer. */
+function answerText(field: Field, draft: Draft): string | string[] {
+  if (field.kind === "multi")
+    return field.options.filter((o) => draft[field.key].includes(o.id)).map((o) => o.label);
+  const raw = draft[field.key];
+  if (field.kind === "choice") return field.options.find((o) => o.value === raw)?.label ?? "";
+  if (raw === UNSURE) return "I'm not sure";
+  const n = parseNumber(raw);
+  return n === null ? "" : formatWithUnit(n, field.unit);
+}
+
+/** Questions, answers and result as readable text, for the lead email. */
+export function leadReport(inputs: Inputs, draft: Draft) {
+  const result = calculate(inputs);
+  const labels = SCREENS.flatMap((s) => s.fields).map((f) => f.label);
+  return {
+    answers: SCREENS.flatMap((s) =>
+      s.fields.map((f) => ({
+        // Two steps ask the same question, so say which one this is.
+        question: labels.filter((l) => l === f.label).length > 1 ? `${s.name}: ${f.label}` : f.label,
+        answer: answerText(f, draft),
+      })),
+    ),
+    result: {
+      title: "Workforce Analytics Snapshot",
+      summary: result.replacementCostAssumed
+        ? `They were not sure about replacement cost, so these figures assume ${ASSUMED_REPLACEMENT_PCT}% of annual salary.`
+        : "",
+      sections: [
+        {
+          title: "Estimated cost",
+          items: snapshotFigures(inputs, result).map(
+            (f) => `${f.label}: ${f.value ?? "Not calculated"}`,
+          ),
+        },
+        {
+          title: "Potential impact",
+          items: result.scenarios.map((s) => `${s.label}: ${money(s.amount)}, from ${s.movement}`),
+        },
+        {
+          title: "Opportunity by area",
+          items: result.opportunities.map(
+            (o) =>
+              `${SCREENS.find((s) => s.id === o.area)?.name}: ${o.level} (cannot easily answer ${o.unseen} of ${o.total} questions)`,
+          ),
+        },
+      ],
+    },
+  };
+}

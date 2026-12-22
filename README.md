@@ -39,6 +39,23 @@ El webhook recibe un JSON plano, listo para mapear en el trigger "Inbound Webhoo
 | `voluntaryTurnoverCost`, `firstYearReplacementCost`, `recruitingSpendLost` | dólares o `not calculated` |
 | `utm_*` | si la URL los trae |
 
+## Correo por cada lead (Resend)
+
+Además de GHL, cada lead completado envía un correo con sus datos, resultados y
+respuestas. El diseño y el envío están en `src/lib/lead-email.ts` (copia sin cambios
+del kit `resender-system`). GHL y el correo son independientes: si uno falla, el otro sale.
+
+Variables en Vercel (Production), y después **Redeploy**:
+
+| Variable | Valor |
+|---|---|
+| `RESEND_API_KEY` | key de Resend con *Sending access*, dominio `marketbetter.io` |
+| `LEAD_EMAIL_TO` | destinatarios, separados por comas (primero el tuyo, para probar) |
+| `LEAD_EMAIL_CC`, `LEAD_EMAIL_FROM` | opcionales |
+
+La respuesta de `/api/lead` incluye `emailStatus`: `sent`, `missing RESEND_API_KEY`, `resend 401`, etc.
+Si un correo falla, el lead queda en los logs de Vercel como `[lead] NOT EMAILED`.
+
 ## Estructura
 
 - `src/components/lyte/calc.ts`: pantallas, validación y aritmética (idéntica al original).
